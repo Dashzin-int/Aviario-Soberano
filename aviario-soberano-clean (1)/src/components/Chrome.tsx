@@ -4,6 +4,7 @@ import { Link } from 'react-router'
 
 import { brand, footer } from '../content'
 import { marcarEntradaAdmin } from '../lib/admin-senha'
+import { useCatalog } from '../lib/catalog'
 import { cx } from '../lib/cx'
 import { useStore } from '../lib/store'
 import { waLink } from '../lib/whatsapp'
@@ -42,6 +43,18 @@ export function Toaster() {
 }
 
 export function Footer() {
+  const { pets } = useCatalog()
+  // A coluna "Comprar" nasce dos pets cadastrados no painel.
+  const columns = [
+    {
+      title: 'Comprar',
+      links: [
+        { label: 'Todos os produtos', to: '/shop' },
+        ...pets.map((pet) => ({ label: pet.name, to: `/shop?animal=${encodeURIComponent(pet.name)}` })),
+      ],
+    },
+    ...footer.columns.filter((col) => col.title !== 'Comprar'),
+  ]
   return (
     <footer className="mt-24 bg-ink text-white/60">
       <Container>
@@ -61,7 +74,7 @@ export function Footer() {
             <SocialLinks tone="dark" className="mt-4" />
           </div>
           <div className="grid grid-cols-2 gap-8 sm:grid-cols-3">
-            {footer.columns.map((col) => (
+            {columns.map((col) => (
               <div key={col.title}>
                 <h2 className="text-[11px] font-semibold uppercase tracking-[0.16em] text-white/40">{col.title}</h2>
                 <ul className="mt-4">
