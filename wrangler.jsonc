@@ -1,0 +1,14 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "skincare-shop",
+  "main": "src/worker/index.ts",
+  "compatibility_date": "2026-09-29",
+  "assets": {
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": true
+  },
+  "d1_databases": [{ "binding": "DB", "database_name": "aviario-catalog", "database_id": "local-aviario-catalog" }],
+  "r2_buckets": [{ "binding": "FILES", "bucket_name": "aviario-photos" }],
+  "observability": { "enabled": true }
+}
