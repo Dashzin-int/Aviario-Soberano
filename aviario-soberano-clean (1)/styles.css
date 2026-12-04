@@ -1,0 +1,169 @@
+@import 'tailwindcss';
+
+/* Every design token lives here. The shop is orange and ink, like the sign
+   outside the Aviário. */
+@theme {
+  --font-sans: 'Plus Jakarta Sans', ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-display: 'Bricolage Grotesque', 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
+
+  --color-page: #f4eee2;
+  --color-surface: #fffdf8;
+  --color-surface-2: #f8f2e7;
+  --color-sand: #e7dcc9;
+  --color-line: #e9e0d1;
+  --color-line-strong: #cfc2ad;
+  --color-ink: #17140f;
+  --color-ink-2: #2c271e;
+  --color-muted: #6b6152;
+  --color-faint: #9c9180;
+  --color-hero-deep: #c9660c;
+  --color-hero: #f28a1f;
+  --color-hero-light: #ffb25e;
+  --color-amber-ink: #7f4507;
+  --color-amber-soft: #fdecd7;
+  --color-success: #2f6b4f;
+  --color-success-soft: #e3efe8;
+  --color-danger: #b3261e;
+  --color-danger-soft: #f8e3e1;
+
+  --radius-pill: 999px;
+  --radius-field: 14px;
+  --radius-card: 20px;
+  --radius-panel: 26px;
+
+  --shadow-card: 0 1px 2px rgb(20 17 12 / 0.05), 0 14px 30px -24px rgb(20 17 12 / 0.3);
+  --shadow-float: 0 2px 6px rgb(20 17 12 / 0.06), 0 26px 50px -30px rgb(20 17 12 / 0.42);
+  --shadow-hero: 0 40px 80px -40px rgb(120 62 10 / 0.4);
+  --shadow-drawer: -24px 0 60px -24px rgb(23 20 15 / 0.35);
+
+  --ease-soft: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+
+  --animate-float: float 7s ease-in-out infinite;
+  --animate-shimmer: shimmer 1.6s linear infinite;
+  --animate-rise: rise 0.7s var(--ease-soft) both;
+
+  @keyframes float {
+    0%, 100% { transform: translateY(0) rotate(-1.5deg); }
+    50% { transform: translateY(-12px) rotate(1deg); }
+  }
+  @keyframes shimmer {
+    from { background-position: 200% 0; }
+    to { background-position: -200% 0; }
+  }
+  @keyframes rise {
+    from { opacity: 0; transform: translateY(18px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+}
+
+@layer base {
+  *,
+  *::before,
+  *::after {
+    corner-shape: squircle;
+    border-color: var(--color-line);
+  }
+  .round,
+  .round::before,
+  .round::after {
+    corner-shape: round;
+  }
+  html {
+    background: var(--color-page);
+    color-scheme: light;
+    scroll-behavior: smooth;
+    /* Keep text at the size we set; iOS otherwise inflates it on rotation. */
+    text-size-adjust: 100%;
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    /* Filled paw prints, ink and bright orange alternating, scattered like a
+       trail across the shop floor. Where copy sits on top, `paw-veil` washes
+       the floor with page colour so the prints read as ghosted, never noisy. */
+    background-color: var(--color-page);
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 720 600' width='720' height='600'%3E%3Cdefs%3E%3Cg id='p'%3E%3Cpath d='M25 72C25.6 66 32 61.4 40.4 59.8C43.6 59.1 46.7 58.8 50 58.8C53.3 58.8 56.4 59.1 59.6 59.8C68 61.4 74.4 66 75 72C75.4 76.3 72.4 81 67.6 85C63.4 88.5 56.8 91 50 91C43.2 91 36.6 88.5 32.4 85C27.6 81 24.6 76.3 25 72Z'/%3E%3Cellipse cx='21' cy='47' rx='9.8' ry='13' transform='rotate(-26 21 47)'/%3E%3Cellipse cx='39.5' cy='31' rx='10.2' ry='13.8' transform='rotate(-9 39.5 31)'/%3E%3Cellipse cx='60.5' cy='31' rx='10.2' ry='13.8' transform='rotate(9 60.5 31)'/%3E%3Cellipse cx='79' cy='47' rx='9.6' ry='12.8' transform='rotate(26 79 47)'/%3E%3C/g%3E%3C/defs%3E%3Cg fill='%2317140f' fill-opacity='0.82'%3E%3Cuse href='%23p' transform='translate(58 24) scale(0.96) rotate(-14 50 60)'/%3E%3Cuse href='%23p' transform='translate(556 392) scale(0.84) rotate(24 50 60)'/%3E%3Cuse href='%23p' transform='translate(322 512) scale(0.56) rotate(7 50 60)'/%3E%3C/g%3E%3Cg fill='%23ff7a00' fill-opacity='0.62'%3E%3Cuse href='%23p' transform='translate(468 96) scale(0.6) rotate(17 50 60)'/%3E%3Cuse href='%23p' transform='translate(146 318) scale(0.74) rotate(-9 50 60)'/%3E%3Cuse href='%23p' transform='translate(604 176) scale(0.5) rotate(12 50 60)'/%3E%3C/g%3E%3C/svg%3E");
+    background-repeat: repeat;
+    background-size: 720px 600px;
+    background-attachment: fixed;
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-size: 16px;
+    letter-spacing: -0.005em;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    /* Floating art and wide shadows must never add a sideways scrollbar. */
+    overflow-x: clip;
+  }
+  /* iOS Safari mishandles fixed backgrounds while its toolbar moves. */
+  @media (max-width: 767px) {
+    body {
+      background-attachment: scroll;
+      background-size: 480px 400px;
+    }
+  }
+  button,
+  input,
+  select,
+  textarea {
+    font: inherit;
+    letter-spacing: inherit;
+    color: inherit;
+  }
+  button:not(:disabled),
+  [role='button'] {
+    cursor: pointer;
+  }
+  :focus-visible,
+  [data-force~='focus'] {
+    outline: 2px solid var(--color-ink);
+    outline-offset: 3px;
+  }
+  .on-dark :focus-visible,
+  .on-dark[data-force~='focus'] {
+    outline-color: #fff;
+  }
+  ::selection {
+    background: color-mix(in srgb, var(--color-hero) 35%, transparent);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+/** Copy sitting on the paw floor: a wash of page colour that ghosts the prints
+    directly behind text without leaving a visible plate anywhere else. */
+@utility paw-veil {
+  background-color: color-mix(in srgb, var(--color-page) 80%, transparent);
+}
+
+@utility text-balance {
+  text-wrap: balance;
+}
+@utility text-pretty {
+  text-wrap: pretty;
+}
+@utility scrollbar-none {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+@utility skeleton {
+  background: linear-gradient(90deg, var(--color-surface-2) 25%, var(--color-sand) 50%, var(--color-surface-2) 75%);
+  background-size: 200% 100%;
+  animation: var(--animate-shimmer);
+}
+
+/* Text-heavy panels: a dark roasted-brown wall so white body text keeps 4.5:1
+   everywhere. */
+@utility wall-calm {
+  background: linear-gradient(120deg, #2b241b 0%, #3a2f21 100%);
+}
