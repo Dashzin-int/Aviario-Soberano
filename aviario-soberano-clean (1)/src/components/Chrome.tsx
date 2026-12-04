@@ -88,6 +88,22 @@ export function Footer() {
             <Link to="/admin" aria-label="Área do administrador" className="inline-flex min-h-9 items-center gap-1.5 rounded-pill px-2 text-white/45 transition-colors hover:bg-white/10 hover:text-white">
               <Lock className="size-3.5" aria-hidden /> Admin
             </Link>
+            <a
+              href="https://indigapr-git-main-indiga1.vercel.app/"
+              target="_blank"
+              rel="noopener noreferrer"
+              title="Índiga"
+              className="group inline-flex min-h-9 items-center gap-2 text-white/45 transition-colors hover:text-white/80"
+            >
+              Feito por:
+              <span
+                aria-hidden
+                className="inline-flex items-center rounded-[5px] bg-[#110C18] px-2 py-1 text-[13px] font-extrabold uppercase leading-none tracking-[-0.03em] text-[#251E30] [font-stretch:75%] transition-colors group-hover:text-white/70"
+              >
+                ÍNDIGA
+              </span>
+              <span className="sr-only">Índiga</span>
+            </a>
           </div>
         </div>
       </Container>
