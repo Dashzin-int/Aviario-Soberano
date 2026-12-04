@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { Link, NavLink } from 'react-router'
 
 import { nav } from '../content'
+import { marcarEntradaAdmin } from '../lib/admin-senha'
 import { cx } from '../lib/cx'
 import { useStore } from '../lib/store'
 import { Logo } from './Art'
@@ -65,7 +66,10 @@ export function Nav() {
               <li key={item.to}>
                 <NavLink
                   to={item.to}
-                  onClick={() => setMenu(false)}
+                  onClick={() => {
+                    if (item.to === '/admin') marcarEntradaAdmin()
+                    setMenu(false)
+                  }}
                   className={({ isActive }) => cx('flex h-14 items-center rounded-field px-4 text-[20px] font-medium tracking-[-0.02em]', isActive ? 'bg-white shadow-card' : 'hover:bg-white/60')}
                 >
                   {item.label}

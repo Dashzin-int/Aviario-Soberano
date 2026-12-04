@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from 'motion/react'
 import { Link } from 'react-router'
 
 import { brand, footer } from '../content'
+import { marcarEntradaAdmin } from '../lib/admin-senha'
 import { cx } from '../lib/cx'
 import { useStore } from '../lib/store'
 import { waLink } from '../lib/whatsapp'
@@ -85,7 +86,7 @@ export function Footer() {
             <a href={`mailto:${brand.email}`} className="inline-flex min-h-9 items-center transition-colors hover:text-white hover:underline">
               {brand.email}
             </a>
-            <Link to="/admin" aria-label="Área do administrador" className="inline-flex min-h-9 items-center gap-1.5 rounded-pill px-2 text-white/45 transition-colors hover:bg-white/10 hover:text-white">
+            <Link to="/admin" onClick={marcarEntradaAdmin} aria-label="Área do administrador" className="inline-flex min-h-9 items-center gap-1.5 rounded-pill px-2 text-white/45 transition-colors hover:bg-white/10 hover:text-white">
               <Lock className="size-3.5" aria-hidden /> Admin
             </Link>
             <a
@@ -93,14 +94,16 @@ export function Footer() {
               target="_blank"
               rel="noopener noreferrer"
               title="Índiga"
-              className="group inline-flex min-h-9 items-center gap-2 text-white/45 transition-colors hover:text-white/80"
+              className="group inline-flex min-h-10 items-center gap-2.5 rounded-pill pl-1 pr-2 text-white/45 transition-colors hover:text-white/80"
             >
-              Feito por:
-              <span
-                aria-hidden
-                className="inline-flex items-center rounded-[5px] bg-[#110C18] px-2 py-1 text-[13px] font-extrabold uppercase leading-none tracking-[-0.03em] text-[#251E30] [font-stretch:75%] transition-colors group-hover:text-white/70"
-              >
-                ÍNDIGA
+              <span className="text-[10.5px] font-semibold uppercase leading-none tracking-[0.18em]">Feito por</span>
+              <span className="inline-flex items-center rounded-md bg-[#110C18] px-3 py-1.5 ring-1 ring-inset ring-white/10 transition-all duration-200 group-hover:ring-white/25">
+                <span
+                  aria-hidden
+                  className="text-[15px] font-extrabold uppercase leading-none tracking-[-0.02em] text-[#251E30] [font-stretch:75%] transition-colors duration-200 group-hover:text-[#cfc7dd]"
+                >
+                  Índiga
+                </span>
               </span>
               <span className="sr-only">Índiga</span>
             </a>
