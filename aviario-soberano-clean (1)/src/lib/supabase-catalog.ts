@@ -361,6 +361,26 @@ export async function excluirCategoria(senha: string, id: number): Promise<void>
   if (data === false) throw new Error('Categoria não encontrada no banco.')
 }
 
+export async function uploadFoto(senha: string, file: File): Promise<string> {
+  const base64 = await new Promise<string>((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => {
+      const result = reader.result as string
+      const comma = result.indexOf(',')
+      resolve(comma >= 0 ? result.slice(comma + 1) : result)
+    }
+    reader.onerror = () => reject(reader.error ?? new Error('Não foi possível ler o arquivo.'))
+    reader.readAsDataURL(file)
+  })
+  const { data, error } = await supabase.functions.invoke('upload-foto', {
+    body: { senha, data: base64, mime: file.type || 'image/jpeg' },
+  })
+  if (error) throw new Error(error.message || 'Falha no envio da foto.')
+  if (data?.error) throw new Error(String(data.error))
+  if (!data?.url) throw new Error('O envio não retornou o endereço da foto.')
+  return String(data.url)
+}
+
 export async function createVariacao(senha: string, input: VariacaoInput): Promise<void> {
   const { error } = await supabase.rpc('admin_criar_variacao', {
     p_senha: senha,

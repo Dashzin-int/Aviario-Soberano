@@ -16,6 +16,7 @@ import {
   fetchTaxonomyRows,
   salvarCategoria,
   salvarPet,
+  uploadFoto,
   updateProduto,
   type DbCategoria,
   type DbPet,
@@ -567,6 +568,7 @@ function TaxonomyManager({
   const [draft, setDraft] = useState<TaxDraft | null>(null)
   const [confirmar, setConfirmar] = useState<number | null>(null)
   const [busy, setBusy] = useState(false)
+  const [uploading, setUploading] = useState(false)
   const [error, setError] = useState('')
 
   const save = async (event: FormEvent) => {
@@ -641,7 +643,35 @@ function TaxonomyManager({
             <Field label="Nome" id={`${label}-nome`}>
               {(p) => <Input {...p} value={draft.nome} onChange={(e) => setDraft({ ...draft, nome: e.target.value })} placeholder={isPet ? 'Ex.: Coelhos' : 'Ex.: Brinquedos'} />}
             </Field>
-            <Field label="Foto (URL)" hint="Link público da imagem. Em branco, o site usa as iniciais." id={`${label}-foto`}>
+            <Field label="Foto do computador" hint="Escolha uma imagem do seu aparelho. Ela é enviada para o Supabase e o endereço é preenchido sozinho." id={`${label}-arquivo`}>
+              {(p) => (
+                <Input
+                  {...p}
+                  type="file"
+                  accept="image/*"
+                  disabled={uploading}
+                  onChange={async (e) => {
+                    const file = e.target.files?.[0]
+                    e.target.value = ''
+                    if (!file) return
+                    setError('')
+                    setUploading(true)
+                    try {
+                      const url = await uploadFoto(senha, file)
+                      setDraft((current) => (current ? { ...current, foto: url } : current))
+                    } catch (err) {
+                      const text = message(err)
+                      setError(text)
+                      onError(text)
+                    } finally {
+                      setUploading(false)
+                    }
+                  }}
+                />
+              )}
+            </Field>
+            {uploading && <p className="text-[13px] text-muted sm:col-span-2">Enviando a foto…</p>}
+            <Field label="Foto (URL)" hint="Opcional: cole um link público em vez de enviar um arquivo." id={`${label}-foto`}>
               {(p) => <Input {...p} type="url" value={draft.foto} onChange={(e) => setDraft({ ...draft, foto: e.target.value })} placeholder="https://..." />}
             </Field>
             <Field label="Ordem" hint="Número menor aparece primeiro no site." id={`${label}-ordem`}>
@@ -861,7 +891,7 @@ function ProdutoEditor({
   return (
     <Card as="section" className="p-6 sm:p-8">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-[24px] font-medium tracking-[-0.02em]">{produto ? 'Editar produto' : 'Novo produto'}</h2>
+        <h2 className="text-[24px] font-medium tracking-[-0.03em]">{produto ? 'Editar produto' : 'Novo produto'}</h2>
         <Badge>{produto ? `#${produto.id_produto}` : 'novo'}</Badge>
       </div>
 
@@ -1005,7 +1035,7 @@ function TrocarSenha({
   return (
     <Card as="section" className="p-6 sm:p-8">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-[24px] font-medium tracking-[-0.02em]">Trocar senha</h2>
+        <h2 className="text-[24px] font-medium tracking-[-0.03em]">Trocar senha</h2>
         <Badge>Supabase</Badge>
       </div>
       <p className="mt-2 text-[14px] leading-relaxed text-muted">
