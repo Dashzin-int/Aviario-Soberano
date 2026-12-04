@@ -5,14 +5,19 @@ import { useNavigate, useSearchParams } from 'react-router'
 import { ProductCard } from '../components/ProductCard'
 import { WhatsAppLink } from '../components/WhatsApp'
 import { Button, Chip, Container, EmptyState, Input, SectionHeading, Select } from '../components/ui'
-import { animals, animalsOf, categories, sortOptions } from '../content'
+import { animalsOf, sortOptions } from '../content'
 import { useCatalog } from '../lib/catalog'
 import { categoriesOf } from '../lib/taxonomy'
 import { useTitle } from '../lib/title'
 
+/** Rótulo pequeno acima de cada grupo de filtros. */
+function FilterLabel({ children }: { children: string }) {
+  return <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-muted">{children}</p>
+}
+
 export function Shop() {
   useTitle('Catálogo')
-  const { products } = useCatalog()
+  const { products, pets, categories } = useCatalog()
   const [params, setParams] = useSearchParams()
   const navigate = useNavigate()
   const clear = () => navigate({ pathname: '/shop', search: '' }, { replace: true, preventScrollReset: true })
@@ -28,8 +33,13 @@ export function Shop() {
     setParams(next, { replace: true, preventScrollReset: true })
   }
 
-  /** Categorias que existem no banco, na ordem preferida de src/content.ts. */
-  const categoryOptions = useMemo(() => categoriesOf(products, categories, category), [products, category])
+  /** Categorias que existem no banco, na ordem cadastrada no painel. */
+  const categoryOptions = useMemo(
+    () => categoriesOf(products, categories.map((item) => item.name), category),
+    [products, categories, category],
+  )
+
+  const categoryPhoto = (name: string) => categories.find((item) => item.name === name)?.foto
 
   /** Quantos itens cada filtro entrega, para o visitante saber antes de clicar. */
   const countAnimal = (name: string) => products.filter((p) => animalsOf(p).includes(name)).length
@@ -59,9 +69,9 @@ export function Shop() {
 
   return (
     <Container className="mt-12">
-      <SectionHeading as="h1" eyebrow={`${products.length} itens, com estoque na loja`} title="Catálogo do Aviário" />
+      <SectionHeading as="h1" eyebrow={`${products.length} produtos no catálogo`} title="Catálogo do Aviário" />
 
-      <div className="mt-8 flex flex-col gap-4 rounded-card bg-surface p-4 shadow-card sm:p-5">
+      <div className="mt-8 flex flex-col gap-5 rounded-card bg-surface p-4 shadow-card sm:p-5">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
           <div className="relative flex-1">
             <label htmlFor="shop-search" className="sr-only">
@@ -91,28 +101,36 @@ export function Shop() {
           </div>
         </div>
 
-        <div role="group" aria-label="Pet" className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 scrollbar-none">
-          <Chip selected={!animal} onClick={() => set('animal', null)}>
-            Todos os pets
-          </Chip>
-          {animals.map((a) => (
-            <Chip key={a} selected={animal === a} onClick={() => set('animal', animal === a ? null : a)}>
-              {a}
-              <span className="text-[12.5px] font-normal tabular-nums opacity-60">{countAnimal(a)}</span>
+        <div>
+          <FilterLabel>Para qual pet</FilterLabel>
+          <div role="group" aria-label="Pet" className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 scrollbar-none">
+            <Chip selected={!animal} onClick={() => set('animal', null)}>
+              Todos
             </Chip>
-          ))}
+            {pets.map((pet) => (
+              <Chip key={pet.name} selected={animal === pet.name} onClick={() => set('animal', animal === pet.name ? null : pet.name)}>
+                {pet.foto && <img src={pet.foto} alt="" aria-hidden className="size-6 shrink-0 object-contain" />}
+                {pet.name}
+                <span className="text-[12.5px] font-normal tabular-nums opacity-60">{countAnimal(pet.name)}</span>
+              </Chip>
+            ))}
+          </div>
         </div>
 
-        <div role="group" aria-label="Categoria" className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 scrollbar-none">
-          <Chip selected={!category} onClick={() => set('category', null)}>
-            Todas as categorias
-          </Chip>
-          {categoryOptions.map((c) => (
-            <Chip key={c} selected={category === c} onClick={() => set('category', category === c ? null : c)}>
-              {c}
-              <span className="text-[12.5px] font-normal tabular-nums opacity-60">{countCategory(c)}</span>
+        <div>
+          <FilterLabel>Tipo de produto</FilterLabel>
+          <div role="group" aria-label="Categoria" className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 scrollbar-none">
+            <Chip selected={!category} onClick={() => set('category', null)}>
+              Todas
             </Chip>
-          ))}
+            {categoryOptions.map((c) => (
+              <Chip key={c} selected={category === c} onClick={() => set('category', category === c ? null : c)}>
+                {categoryPhoto(c) && <img src={categoryPhoto(c)} alt="" aria-hidden className="size-6 shrink-0 rounded-full object-cover" />}
+                {c}
+                <span className="text-[12.5px] font-normal tabular-nums opacity-60">{countCategory(c)}</span>
+              </Chip>
+            ))}
+          </div>
         </div>
       </div>
 
