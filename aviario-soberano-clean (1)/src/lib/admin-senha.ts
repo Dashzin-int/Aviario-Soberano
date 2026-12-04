@@ -9,6 +9,26 @@ import { rpcError, supabase } from './supabase'
 // tab asks for it again.
 
 const KEY = 'aviario-admin-senha'
+const INTENT = 'aviario-abrir-admin'
+
+// The panel is only opened from the site's own "Admin" buttons. A plain link
+// to /admin (an old bookmark, a restored tab, a shared URL) goes to the shop
+// instead of showing the login as the first screen.
+export function marcarEntradaAdmin(): void {
+  try {
+    sessionStorage.setItem(INTENT, '1')
+  } catch {
+    // Storage blocked: the click still navigates to the panel.
+  }
+}
+
+export function entradaAdminPedida(): boolean {
+  try {
+    return sessionStorage.getItem(INTENT) === '1'
+  } catch {
+    return false
+  }
+}
 
 export function senhaSalva(): string | null {
   try {

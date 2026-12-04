@@ -1,12 +1,13 @@
 import { MotionConfig } from 'motion/react'
 import { lazy, Suspense, useEffect, type ReactNode } from 'react'
-import { BrowserRouter, Route, Routes, useLocation } from 'react-router'
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router'
 
 import { CartDrawer } from './components/CartDrawer'
 import { Footer, Toaster } from './components/Chrome'
 import { Nav } from './components/Nav'
 import { WhatsAppFloat } from './components/WhatsApp'
 import { Container, Spinner } from './components/ui'
+import { entradaAdminPedida } from './lib/admin-senha'
 import { CatalogProvider } from './lib/catalog'
 import { StoreProvider } from './lib/store'
 import { About } from './pages/About'
@@ -25,6 +26,17 @@ function ScrollToTop() {
     window.scrollTo({ top: 0, behavior: 'instant' })
   }, [pathname])
   return null
+}
+
+/**
+ * The admin login must never be the first thing a visitor sees. Only the
+ * site's own "Admin" buttons mark the intent; any other entry on /admin
+ * (old bookmark, restored tab, shared link) opens the shop instead.
+ */
+function AdminEntrance() {
+  const { pathname } = useLocation()
+  if (pathname !== '/admin' || entradaAdminPedida()) return null
+  return <Navigate to="/" replace />
 }
 
 /** Inner pages: the header sits on the page instead of the orange hero. */
@@ -48,6 +60,7 @@ export function App() {
         <CatalogProvider>
           <StoreProvider>
             <ScrollToTop />
+            <AdminEntrance />
             <a href="#main" className="sr-only z-[70] rounded-pill bg-ink px-5 py-3 text-white focus:not-sr-only focus:fixed focus:left-4 focus:top-4">
               Pular para o conteúdo
             </a>
