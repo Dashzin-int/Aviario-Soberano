@@ -1,12 +1,13 @@
-// Quem o site atende e como cada produto é ligado a um pet.
+// Quem o site atende (pets) e como cada produto é ligado a um pet.
 //
-// Para ADICIONAR um pet: copie um bloco abaixo e ajuste `name`, `keywords` e,
-// se quiser, `art` (a silhueta usada nos corredores da home). Ele passa a
-// aparecer nos filtros do catálogo, na home e nos links do rodapé.
-// Para REMOVER: apague o bloco. Nada mais precisa ser mudado.
+// Os pets e as categorias ficam no banco (tabelas "Pets" e "Categorias") e são
+// editados em /admin → abas "Pets" e "Categorias". As listas abaixo são o
+// padrão usado só quando o banco ainda não foi migrado (rode
+// supabase/pets-e-categorias.sql) ou enquanto a leitura não chega.
 //
-// O banco (tabela Produtos) não guarda o pet de cada item, então o vínculo é
-// feito pelas palavras do nome e da descrição — por isso `keywords` importa.
+// Produto → pet: a coluna Produtos."Pets" guarda os ids escolhidos no painel.
+// Quando ela está vazia, o site tenta adivinhar pelas palavras do nome e da
+// descrição (as palavras são editáveis em cada pet, no painel).
 
 export interface PetArt {
   src: string
@@ -15,36 +16,36 @@ export interface PetArt {
 }
 
 export interface Pet {
+  /** Id na tabela "Pets". Ausente nos pets padrão antes do banco carregar. */
+  id?: number
   /** Nome mostrado nos filtros, na home e no rodapé. */
   name: string
+  /** Foto mostrada nos filtros, na home e no painel. Sem foto, iniciais. */
+  foto?: string
   /** Palavras (no nome ou na descrição) que marcam o produto como deste pet. */
-  keywords: string[]
-  /**
-   * Categorias em que o pet entra quando nenhuma palavra-chave aparece.
-   * Útil para itens genéricos, como um shampoo "para pet".
-   */
+  words: string[]
+  /** Categorias em que o pet entra quando nenhuma palavra-chave aparece. */
   categories?: string[]
-  /** Silhueta da home. Sem arte, o corredor mostra as iniciais do nome. */
-  art?: PetArt
 }
 
-export const pets: Pet[] = [
+/** Padrão de fábrica, usado enquanto o banco não responde. */
+export const defaultPets: Pet[] = [
   {
     name: 'Cães',
-    art: { src: '/images/pets/cao.png', width: 216, height: 251 },
-    keywords: ['cão', 'cães', 'cao', 'caes', 'cachorro', 'cachorros', 'dog', 'dogs', 'filhote', 'filhotes', 'molecão', 'molecao', 'pedigree'],
+    foto: '/images/pets/cao.png',
+    words: ['cão', 'cães', 'cao', 'caes', 'cachorro', 'cachorros', 'dog', 'dogs', 'filhote', 'filhotes', 'molecão', 'molecao', 'pedigree'],
     categories: ['Petisco', 'Cosmético'],
   },
   {
     name: 'Gatos',
-    art: { src: '/images/pets/gato.png', width: 170, height: 251 },
-    keywords: ['gato', 'gatos', 'gata', 'gatas', 'felino', 'felinos', 'cat'],
+    foto: '/images/pets/gato.png',
+    words: ['gato', 'gatos', 'gata', 'gatas', 'felino', 'felinos', 'cat'],
     categories: ['Cosmético'],
   },
   {
     name: 'Aves',
-    art: { src: '/images/pets/ave.png', width: 235, height: 251 },
-    keywords: [
+    foto: '/images/pets/ave.png',
+    words: [
       'ave',
       'aves',
       'pássaro',
@@ -81,10 +82,13 @@ export const pets: Pet[] = [
   },
   {
     name: 'Roedores',
-    art: { src: '/images/pets/roedor.png', width: 248, height: 251 },
-    keywords: ['roedor', 'roedores', 'hamster', 'hamsters', 'coelho', 'coelhos', 'cobaia', 'cobaias', 'chinchila', 'chinchilas', 'porquinho'],
+    foto: '/images/pets/roedor.png',
+    words: ['roedor', 'roedores', 'hamster', 'hamsters', 'coelho', 'coelhos', 'cobaia', 'cobaias', 'chinchila', 'chinchilas', 'porquinho'],
   },
 ]
+
+/** Ordem das categorias antes do banco carregar. */
+export const defaultCategories = ['Rações', 'Misturas', 'Sementes', 'Petisco', 'Cosmético', 'Vitamina', 'Veneno', 'Utensílio']
 
 /** Compara palavras sem acento, caixa ou pontuação ("Trinca-Ferro" = "trinca ferro"). */
 const flat = (value: string) =>
@@ -95,15 +99,22 @@ const flat = (value: string) =>
     .replace(/[^a-z0-9]+/g, ' ')
     .trim()} `
 
-/** Nomes dos pets, na ordem em que aparecem no site. */
-export const animals: string[] = pets.map((pet) => pet.name)
+/** "cão, cães , cachorro" → ['cão', 'cães', 'cachorro']. */
+export const splitWords = (value: string | null | undefined): string[] =>
+  (value ?? '')
+    .split(/[,;\n]+/)
+    .map((word) => word.trim())
+    .filter(Boolean)
 
 /**
  * Pets de um produto. A descrição manda mais que o nome (nomes de marca às
  * vezes citam outro bicho); se nada casar, valem as categorias padrão do pet.
  */
-export function petsFor(input: { name?: string | null; description?: string | null; category?: string | null }): string[] {
-  const hits = (text: string) => pets.filter((pet) => pet.keywords.some((word) => text.includes(flat(word))))
+export function petsFor(
+  input: { name?: string | null; description?: string | null; category?: string | null },
+  pets: Pet[] = defaultPets,
+): string[] {
+  const hits = (text: string) => pets.filter((pet) => pet.words.some((word) => word && text.includes(flat(word))))
 
   const byDescription = hits(flat(input.description ?? ''))
   if (byDescription.length > 0) return byDescription.map((pet) => pet.name)
@@ -118,17 +129,23 @@ export function petsFor(input: { name?: string | null; description?: string | nu
 }
 
 /**
- * Categorias que existem de fato: as preferidas primeiro, depois as que vieram
- * do banco em ordem alfabética. `extra` mantém na lista uma categoria escolhida
- * na URL mesmo que ainda não tenha produto.
+ * Categorias que existem de fato: as cadastradas no banco na ordem escolhida,
+ * depois as que aparecem em produtos mas ainda não foram cadastradas (A–Z).
+ * `extra` mantém na lista uma categoria escolhida na URL mesmo sem produto.
  */
 export function categoriesOf(products: { category: string }[], preferred: string[], extra?: string | null): string[] {
   const inUse = [...new Set(products.map((product) => product.category).filter(Boolean))]
   const ordered = [
-    ...preferred.filter((category) => inUse.includes(category)),
+    ...preferred.filter((category, index) => preferred.indexOf(category) === index),
     ...inUse.filter((category) => !preferred.includes(category)).sort((a, b) => a.localeCompare(b, 'pt-BR')),
   ]
   const chosen = (extra ?? '').trim()
   if (chosen && !ordered.includes(chosen)) ordered.push(chosen)
   return ordered
+}
+
+/** Categorias com foto, para os filtros do catálogo. */
+export interface CategoryImage {
+  name: string
+  foto?: string
 }
