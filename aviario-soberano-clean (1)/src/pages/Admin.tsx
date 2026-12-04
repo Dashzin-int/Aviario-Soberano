@@ -1,5 +1,5 @@
 import { ImagePlus, KeyRound, Lock, LogOut, Package, PawPrint, Pencil, Plus, Tags, Trash2 } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 
 import { Alert, Badge, Button, ButtonLink, Card, Chip, Container, EmptyState, Field, IconButton, Input, SectionHeading, Spinner, Textarea } from '../components/ui'
 import { entrarComSenha, guardarSenha, limparSenha, senhaSalva, trocarSenha } from '../lib/admin-senha'
@@ -146,6 +146,9 @@ function Panel({ senha, onPasswordChange, onExit }: { senha: string; onPasswordC
   const [onlyMissing, setOnlyMissing] = useState(false)
   const [busy, setBusy] = useState(false)
   const [changing, setChanging] = useState(false)
+  const [photoUploadingId, setPhotoUploadingId] = useState<number | null>(null)
+  const photoInputRef = useRef<HTMLInputElement>(null)
+  const [photoTargetId, setPhotoTargetId] = useState<number | null>(null)
 
   const load = useCallback(async () => {
     try {
@@ -220,6 +223,30 @@ function Panel({ senha, onPasswordChange, onExit }: { senha: string; onPasswordC
       setError(message(err))
     } finally {
       setBusy(false)
+    }
+  }
+
+  /** Troca a foto de um produto já existente sem abrir o editor. */
+  const changeProductPhoto = async (product: DbProduto, file: File) => {
+    setPhotoUploadingId(product.id_produto)
+    setError('')
+    try {
+      const url = await uploadFoto(senha, file)
+      await updateProduto(senha, product.id_produto, {
+        Nome: product.Nome ?? '',
+        'Descrição': product['Descrição'] ?? '',
+        Preco: Number(product.Preco) || 0,
+        Imagem: url,
+        Quantidade: Math.max(0, Math.trunc(Number(product.Quantidade) || 0)),
+        Categoria: categoryOf(product),
+        Pets: petIdsOf(product),
+      })
+      setNotice(`${product.Nome ?? 'Produto'}: foto atualizada no Supabase.`)
+      await reload()
+    } catch (err) {
+      setError(message(err))
+    } finally {
+      setPhotoUploadingId(null)
     }
   }
 
@@ -445,6 +472,18 @@ function Panel({ senha, onPasswordChange, onExit }: { senha: string; onPasswordC
                           </div>
                           <div className="flex flex-wrap items-center gap-2 sm:justify-end">
                             <p className="mr-auto w-28 text-[15px] font-semibold tabular-nums sm:mr-2">{priceLabel(Number(product.Preco) || 0)}</p>
+                            <button
+                              type="button"
+                              disabled={photoUploadingId !== null}
+                              onClick={() => {
+                                setPhotoTargetId(product.id_produto)
+                                photoInputRef.current?.click()
+                              }}
+                              className={`inline-flex h-9 items-center gap-1.5 rounded-pill border border-line-strong bg-surface px-3 text-[13px] font-medium text-ink transition-colors hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-60`}
+                            >
+                              <ImagePlus className="size-4" aria-hidden />
+                              {photoUploadingId === product.id_produto ? 'Enviando…' : 'Foto'}
+                            </button>
                             <IconButton
                               label={`Editar ${product.Nome ?? 'produto'}`}
                               tone="plain"
@@ -488,6 +527,21 @@ function Panel({ senha, onPasswordChange, onExit }: { senha: string; onPasswordC
           )}
         </>
       )}
+
+      <input
+        ref={photoInputRef}
+        type="file"
+        accept="image/*"
+        className="sr-only"
+        onChange={async (e) => {
+          const file = e.target.files?.[0]
+          e.target.value = ''
+          if (!file || photoTargetId == null) return
+          const product = produtos.find((item) => item.id_produto === photoTargetId)
+          if (product) await changeProductPhoto(product, file)
+          setPhotoTargetId(null)
+        }}
+      />
 
       {tab === 'pets' && (
         <TaxonomyManager
@@ -570,6 +624,7 @@ function TaxonomyManager({
   const [busy, setBusy] = useState(false)
   const [uploading, setUploading] = useState(false)
   const [error, setError] = useState('')
+  const fileInputRef = useRef<HTMLInputElement>(null)
 
   const save = async (event: FormEvent) => {
     event.preventDefault()
@@ -643,33 +698,43 @@ function TaxonomyManager({
             <Field label="Nome" id={`${label}-nome`}>
               {(p) => <Input {...p} value={draft.nome} onChange={(e) => setDraft({ ...draft, nome: e.target.value })} placeholder={isPet ? 'Ex.: Coelhos' : 'Ex.: Brinquedos'} />}
             </Field>
-            <Field label="Foto do computador" hint="Escolha uma imagem do seu aparelho. Ela é enviada para o Supabase e o endereço é preenchido sozinho." id={`${label}-arquivo`}>
-              {(p) => (
-                <Input
-                  {...p}
-                  type="file"
-                  accept="image/*"
-                  disabled={uploading}
-                  onChange={async (e) => {
-                    const file = e.target.files?.[0]
-                    e.target.value = ''
-                    if (!file) return
-                    setError('')
-                    setUploading(true)
-                    try {
-                      const url = await uploadFoto(senha, file)
-                      setDraft((current) => (current ? { ...current, foto: url } : current))
-                    } catch (err) {
-                      const text = message(err)
-                      setError(text)
-                      onError(text)
-                    } finally {
-                      setUploading(false)
-                    }
-                  }}
-                />
-              )}
-            </Field>
+            <div className="sm:col-span-2">
+              <p className="mb-2 text-[14px] font-medium text-ink-2">Foto do {label}</p>
+              <button
+                type="button"
+                disabled={uploading}
+                onClick={() => fileInputRef.current?.click()}
+                className="inline-flex cursor-pointer items-center gap-2 rounded-pill border border-line-strong bg-surface px-4 py-2.5 text-[14px] font-medium text-ink transition-colors hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                <ImagePlus className="size-4" aria-hidden />
+                {uploading ? 'Enviando foto…' : 'Escolher foto do dispositivo'}
+              </button>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/*"
+                disabled={uploading}
+                className="sr-only"
+                onChange={async (e) => {
+                  const file = e.target.files?.[0]
+                  e.target.value = ''
+                  if (!file) return
+                  setError('')
+                  setUploading(true)
+                  try {
+                    const url = await uploadFoto(senha, file)
+                    setDraft((current) => (current ? { ...current, foto: url } : current))
+                  } catch (err) {
+                    const text = message(err)
+                    setError(text)
+                    onError(text)
+                  } finally {
+                    setUploading(false)
+                  }
+                }}
+              />
+              <p className="mt-2 text-[12.5px] text-muted">Ou cole um link público no campo abaixo, se preferir.</p>
+            </div>
             {uploading && <p className="text-[13px] text-muted sm:col-span-2">Enviando a foto…</p>}
             <Field label="Foto (URL)" hint="Opcional: cole um link público em vez de enviar um arquivo." id={`${label}-foto`}>
               {(p) => <Input {...p} type="url" value={draft.foto} onChange={(e) => setDraft({ ...draft, foto: e.target.value })} placeholder="https://..." />}
@@ -828,6 +893,8 @@ function ProdutoEditor({
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [saveError, setSaveError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [uploading, setUploading] = useState(false)
+  const fileInputRef = useRef<HTMLInputElement>(null)
 
   const petsWithId = useMemo(() => pets.filter((pet): pet is Pet & { id: number } => pet.id != null), [pets])
 
@@ -891,7 +958,7 @@ function ProdutoEditor({
   return (
     <Card as="section" className="p-6 sm:p-8">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-[24px] font-medium tracking-[-0.03em]">{produto ? 'Editar produto' : 'Novo produto'}</h2>
+        <h2 className="text-[24px] font-medium tracking-[-0.02em]">{produto ? 'Editar produto' : 'Novo produto'}</h2>
         <Badge>{produto ? `#${produto.id_produto}` : 'novo'}</Badge>
       </div>
 
@@ -917,7 +984,49 @@ function ProdutoEditor({
         <Field label="Quantidade em estoque" error={errors.Quantidade} id="produto-quantidade">
           {(p) => <Input {...p} type="number" min={0} step={1} inputMode="numeric" value={draft.Quantidade} invalid={!!errors.Quantidade} onChange={(e) => set('Quantidade', e.target.value)} />}
         </Field>
-        <Field label="Link da foto" hint="Cole o endereço da imagem. Em branco, o site desenha o produto." id="produto-imagem">
+        <div className="sm:col-span-2">
+          <p className="mb-2 text-[14px] font-medium text-ink-2">Foto do produto</p>
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              disabled={uploading}
+              onClick={() => fileInputRef.current?.click()}
+              className="inline-flex cursor-pointer items-center gap-2 rounded-pill border border-line-strong bg-surface px-4 py-2.5 text-[14px] font-medium text-ink transition-colors hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              <ImagePlus className="size-4" aria-hidden />
+              {uploading ? 'Enviando foto…' : 'Escolher foto do dispositivo'}
+            </button>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/*"
+              disabled={uploading}
+              className="sr-only"
+              onChange={async (e) => {
+                const file = e.target.files?.[0]
+                e.target.value = ''
+                if (!file) return
+                setSaveError('')
+                setUploading(true)
+                try {
+                  const url = await uploadFoto(senha, file)
+                  set('Imagem', url)
+                } catch (err) {
+                  const text = message(err)
+                  setSaveError(text)
+                } finally {
+                  setUploading(false)
+                }
+              }}
+            />
+            {draft.Imagem.trim() && (
+              <span className="text-[13px] text-muted">Foto selecionada. Você pode trocar clicando no botão novamente.</span>
+            )}
+          </div>
+          <p className="mt-2 text-[12.5px] text-muted">Ou cole um link público no campo abaixo, se preferir.</p>
+        </div>
+        {uploading && <p className="text-[13px] text-muted sm:col-span-2">Enviando a foto…</p>}
+        <Field label="Link da foto" hint="Opcional: cole um link público em vez de enviar um arquivo." id="produto-imagem">
           {(p) => <Input {...p} type="url" value={draft.Imagem} onChange={(e) => set('Imagem', e.target.value)} placeholder="https://..." />}
         </Field>
         <Field label="Descrição" hint="Aparece na página do produto e ajuda o site a sugerir o pet." id="produto-descricao" className="sm:col-span-2">
@@ -1035,7 +1144,7 @@ function TrocarSenha({
   return (
     <Card as="section" className="p-6 sm:p-8">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-[24px] font-medium tracking-[-0.03em]">Trocar senha</h2>
+        <h2 className="text-[24px] font-medium tracking-[-0.02em]">Trocar senha</h2>
         <Badge>Supabase</Badge>
       </div>
       <p className="mt-2 text-[14px] leading-relaxed text-muted">
