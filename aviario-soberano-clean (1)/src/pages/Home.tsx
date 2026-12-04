@@ -109,7 +109,7 @@ function AnimalCorridors() {
     <Container className="mt-14 sm:mt-20">
       <div className="paw-veil flex flex-wrap items-end justify-between gap-3 border-b border-line-strong pb-5">
         <h2 className="font-display text-[28px] font-semibold leading-none tracking-[-0.035em] sm:text-[42px]">Escolha pelo seu pet</h2>
-        <p className="text-[14px] text-muted">Quatro corredores, um conselho só: o certo para o seu bicho.</p>
+        <p className="text-[14px] text-muted">{animals.length} corredores, um conselho só: o certo para o seu bicho.</p>
       </div>
       <ul className="mt-6 grid grid-cols-2 gap-px overflow-hidden rounded-card border border-line bg-line sm:grid-cols-4">
         {animals.map((animal, i) => {
@@ -117,7 +117,7 @@ function AnimalCorridors() {
           return (
             <li key={animal} className="bg-page">
               <Link to={`/shop?animal=${encodeURIComponent(animal)}`} className="group relative flex h-full flex-col justify-between p-4 transition-colors duration-200 hover:bg-surface sm:p-6">
-                <span className="absolute right-4 top-4 text-[11px] font-semibold tabular-nums text-faint sm:right-6 sm:top-6">0{i + 1}</span>
+                <span className="absolute right-4 top-4 text-[11px] font-semibold tabular-nums text-faint sm:right-6 sm:top-6">{String(i + 1).padStart(2, '0')}</span>
                 <span className="flex justify-center pt-2 sm:pt-3">
                   <PetIcon animal={animal} className="h-[74px] w-auto sm:h-[112px]" />
                 </span>

@@ -8,7 +8,7 @@ import { WhatsAppLink } from '../components/WhatsApp'
 import { Accordion, Badge, Breadcrumbs, Button, Chip, Container, SectionHeading, Stepper } from '../components/ui'
 import { brand } from '../content'
 import { useCatalog } from '../lib/catalog'
-import { money } from '../lib/money'
+import { money, priceLabel } from '../lib/money'
 import { useStore } from '../lib/store'
 import { useTitle } from '../lib/title'
 import { productMessage } from '../lib/whatsapp'
@@ -102,8 +102,8 @@ function ProductView({ slug }: { slug: string }) {
             )}
 
             <div className="mt-8 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-              <p className="text-[36px] font-semibold tracking-[-0.03em] tabular-nums">{money(chosen.price)}</p>
-              <p className="text-[14px] text-muted">{chosen.label} · no Pix ou dinheiro</p>
+              <p className="text-[36px] font-semibold tracking-[-0.03em] tabular-nums">{priceLabel(chosen.price)}</p>
+              <p className="text-[14px] text-muted">{chosen.price > 0 ? `${chosen.label} · no Pix ou dinheiro` : 'Confirme o valor no WhatsApp'}</p>
               {chosen.cardPrice != null && <p className="w-full text-[13px] text-muted">{money(chosen.cardPrice)} no cartão de crédito ou débito</p>}
             </div>
 
