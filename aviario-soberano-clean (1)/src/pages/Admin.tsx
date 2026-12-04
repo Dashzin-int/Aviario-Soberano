@@ -1,26 +1,25 @@
-import { ChevronDown, ImagePlus, KeyRound, Lock, LogOut, Package, Pencil, Plus, Trash2 } from 'lucide-react'
-import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { ImagePlus, KeyRound, Lock, LogOut, Package, Pencil, Plus, Trash2 } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
 
 import { Alert, Badge, Button, ButtonLink, Card, Container, EmptyState, Field, IconButton, Input, SectionHeading, Spinner, Textarea } from '../components/ui'
 import { categories } from '../content'
 import { entrarComSenha, guardarSenha, limparSenha, senhaSalva, trocarSenha } from '../lib/admin-senha'
 import { useCatalog } from '../lib/catalog'
-import { money } from '../lib/money'
+import { priceLabel } from '../lib/money'
+import { categoriesOf, petsFor } from '../lib/taxonomy'
 import { useTitle } from '../lib/title'
 import {
   createProduto,
-  createVariacao,
   deleteProduto,
-  deleteVariacao,
   fetchAdminData,
   updateProduto,
-  updateVariacao,
   type DbProduto,
-  type DbVariacao,
   type ProdutoInput,
 } from '../lib/supabase-catalog'
 
 const message = (err: unknown) => (err instanceof Error && err.message ? err.message : 'Não foi possível falar com o Supabase. Tente de novo.')
+
+const categoryOf = (product: DbProduto) => (product.Categoria ?? '').trim() || 'Sem categoria'
 
 export function Admin() {
   useTitle('Admin')
@@ -86,7 +85,7 @@ function Login({ onEnter }: { onEnter: (senha: string) => void }) {
           </span>
           <h1 className="mt-6 text-[30px] font-semibold leading-[1.05] tracking-[-0.03em]">Área do administrador</h1>
           <p className="mt-2 text-[15px] leading-relaxed text-muted">
-            Entre com a senha para cadastrar, editar e excluir produtos e variações. O catálogo do site vem do banco de dados.
+            Entre com a senha para cadastrar, editar e excluir produtos. O catálogo do site vem do banco de dados.
           </p>
 
           <form onSubmit={submit} noValidate className="mt-6 space-y-4">
@@ -118,12 +117,10 @@ function Login({ onEnter }: { onEnter: (senha: string) => void }) {
 function Panel({ senha, onPasswordChange, onExit }: { senha: string; onPasswordChange: (senha: string) => void; onExit: () => void }) {
   const { refresh } = useCatalog()
   const [produtos, setProdutos] = useState<DbProduto[]>([])
-  const [variacoes, setVariacoes] = useState<DbVariacao[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [editing, setEditing] = useState<DbProduto | 'new' | null>(null)
-  const [expanded, setExpanded] = useState<number | null>(null)
   const [confirmDelete, setConfirmDelete] = useState<number | null>(null)
   const [busy, setBusy] = useState(false)
   const [changing, setChanging] = useState(false)
@@ -132,7 +129,6 @@ function Panel({ senha, onPasswordChange, onExit }: { senha: string; onPasswordC
     try {
       const data = await fetchAdminData()
       setProdutos(data.produtos)
-      setVariacoes(data.variacoes)
       setError('')
     } catch (err) {
       setError(message(err))
@@ -156,7 +152,6 @@ function Panel({ senha, onPasswordChange, onExit }: { senha: string; onPasswordC
     try {
       await deleteProduto(senha, product.id_produto)
       setConfirmDelete(null)
-      setExpanded(null)
       setNotice(`${product.Nome ?? 'Produto'} foi excluído do banco.`)
       await reload()
     } catch (err) {
@@ -166,7 +161,8 @@ function Panel({ senha, onPasswordChange, onExit }: { senha: string; onPasswordC
     }
   }
 
-  const categoryCount = new Set(produtos.map((p) => (p.Categoria ?? '').trim() || 'Sem categoria')).size
+  // Sugestões de categoria: as que já existem no banco + a ordem preferida do site.
+  const suggestions = useMemo(() => categoriesOf(produtos.map((p) => ({ category: categoryOf(p) })), categories), [produtos])
 
   return (
     <Container className="mt-10">
@@ -197,22 +193,11 @@ function Panel({ senha, onPasswordChange, onExit }: { senha: string; onPasswordC
         </div>
       )}
 
-      <p className="mt-4 text-[13px] text-muted">Painel protegido por senha · as alterações são gravadas direto no Supabase</p>
-
-      <dl className="mt-6 grid gap-3 sm:grid-cols-3">
-        <Card className="p-5">
-          <dt className="text-[13px] text-muted">Produtos no banco</dt>
-          <dd className="mt-1 text-[30px] font-semibold tabular-nums">{produtos.length}</dd>
-        </Card>
-        <Card className="p-5">
-          <dt className="text-[13px] text-muted">Variações cadastradas</dt>
-          <dd className="mt-1 text-[30px] font-semibold tabular-nums">{variacoes.length}</dd>
-        </Card>
-        <Card className="p-5">
-          <dt className="text-[13px] text-muted">Categorias em uso</dt>
-          <dd className="mt-1 text-[30px] font-semibold tabular-nums">{categoryCount}</dd>
-        </Card>
-      </dl>
+      <p className="mt-4 text-[14px] text-ink-2">
+        <span className="font-semibold tabular-nums">{produtos.length}</span> {produtos.length === 1 ? 'produto' : 'produtos'} no banco ·{' '}
+        <span className="font-semibold tabular-nums">{suggestions.length}</span> {suggestions.length === 1 ? 'categoria em uso' : 'categorias em uso'}
+      </p>
+      <p className="mt-1 text-[13px] text-muted">Painel protegido por senha · as alterações são gravadas direto no Supabase</p>
 
       <div className="mt-6 flex flex-wrap items-center gap-3">
         <Button
@@ -253,6 +238,7 @@ function Panel({ senha, onPasswordChange, onExit }: { senha: string; onPasswordC
             key={editing === 'new' ? 'new' : editing.id_produto}
             senha={senha}
             produto={editing === 'new' ? undefined : editing}
+            categories={suggestions}
             onCancel={() => setEditing(null)}
             onSaved={async (text) => {
               setEditing(null)
@@ -283,7 +269,11 @@ function Panel({ senha, onPasswordChange, onExit }: { senha: string; onPasswordC
           ) : (
             <ul className="divide-y divide-line">
               {produtos.map((product) => {
-                const productVariations = variacoes.filter((v) => v.id_produto === product.id_produto)
+                const petNames = petsFor({
+                  name: product.Nome,
+                  description: product['Descrição'],
+                  category: product.Categoria,
+                })
                 return (
                   <li key={product.id_produto} className="p-4 sm:p-5">
                     <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-4">
@@ -297,21 +287,21 @@ function Panel({ senha, onPasswordChange, onExit }: { senha: string; onPasswordC
                             <Badge tone="neutral">#{product.id_produto}</Badge>
                           </div>
                           <p className="mt-1 text-[13px] text-muted">
-                            {(product.Categoria ?? '').trim() || 'Sem categoria'} · {productVariations.length}{' '}
-                            {productVariations.length === 1 ? 'variação' : 'variações'} · estoque {product.Quantidade ?? 0}
+                            {categoryOf(product)} · estoque {product.Quantidade ?? 0}
                           </p>
+                          {petNames.length > 0 && (
+                            <p className="mt-1.5 flex flex-wrap gap-1">
+                              {petNames.map((name) => (
+                                <Badge key={name} tone="neutral" className="h-6 px-2 text-[12px]">
+                                  {name}
+                                </Badge>
+                              ))}
+                            </p>
+                          )}
                         </div>
                       </div>
                       <div className="flex flex-wrap items-center gap-2 sm:justify-end">
-                        <p className="mr-auto w-24 text-[15px] font-semibold tabular-nums sm:mr-2">{money(Number(product.Preco) || 0)}</p>
-                        <Button
-                          size="sm"
-                          variant="secondary"
-                          aria-expanded={expanded === product.id_produto}
-                          onClick={() => setExpanded(expanded === product.id_produto ? null : product.id_produto)}
-                        >
-                          <ChevronDown className={`transition-transform ${expanded === product.id_produto ? 'rotate-180' : ''}`} aria-hidden /> Variações
-                        </Button>
+                        <p className="mr-auto w-28 text-[15px] font-semibold tabular-nums sm:mr-2">{priceLabel(Number(product.Preco) || 0)}</p>
                         <IconButton
                           label={`Editar ${product.Nome ?? 'produto'}`}
                           tone="plain"
@@ -322,7 +312,7 @@ function Panel({ senha, onPasswordChange, onExit }: { senha: string; onPasswordC
                             window.scrollTo({ top: 0, behavior: 'smooth' })
                           }}
                         >
-                          <Pencil aria-hidden />
+                          <Pencil aria-hidden /> Editar
                         </IconButton>
                         {confirmDelete === product.id_produto ? (
                           <div className="flex items-center gap-1">
@@ -346,23 +336,6 @@ function Panel({ senha, onPasswordChange, onExit }: { senha: string; onPasswordC
                         )}
                       </div>
                     </div>
-
-                    {expanded === product.id_produto && (
-                      <Variacoes
-                        senha={senha}
-                        produto={product}
-                        lista={productVariations}
-                        onChanged={reload}
-                        onError={(text) => {
-                          setError(text)
-                          setNotice('')
-                        }}
-                        onOk={(text) => {
-                          setError('')
-                          setNotice(text)
-                        }}
-                      />
-                    )}
                   </li>
                 )
               })}
@@ -385,15 +358,6 @@ function Thumb({ src, alt, className }: { src: string | null; alt: string; class
 
 const numberText = (value: number | null | undefined) => (value == null ? '' : String(value))
 
-const blankDraft = (): ProdutoDraft => ({
-  Nome: '',
-  Categoria: categories[0],
-  'Descrição': '',
-  Preco: '',
-  Quantidade: '0',
-  Imagem: '',
-})
-
 interface ProdutoDraft {
   Nome: string
   Categoria: string
@@ -403,12 +367,33 @@ interface ProdutoDraft {
   Imagem: string
 }
 
-function ProdutoEditor({ senha, produto, onCancel, onSaved }: { senha: string; produto?: DbProduto; onCancel: () => void; onSaved: (text: string) => void }) {
+const blankDraft = (): ProdutoDraft => ({
+  Nome: '',
+  Categoria: '',
+  'Descrição': '',
+  Preco: '',
+  Quantidade: '0',
+  Imagem: '',
+})
+
+function ProdutoEditor({
+  senha,
+  produto,
+  categories,
+  onCancel,
+  onSaved,
+}: {
+  senha: string
+  produto?: DbProduto
+  categories: string[]
+  onCancel: () => void
+  onSaved: (text: string) => void
+}) {
   const [draft, setDraft] = useState<ProdutoDraft>(() =>
     produto
       ? {
           Nome: produto.Nome ?? '',
-          Categoria: produto.Categoria ?? categories[0],
+          Categoria: produto.Categoria ?? '',
           'Descrição': produto['Descrição'] ?? '',
           Preco: numberText(produto.Preco),
           Quantidade: numberText(produto.Quantidade ?? 0),
@@ -419,6 +404,8 @@ function ProdutoEditor({ senha, produto, onCancel, onSaved }: { senha: string; p
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [saveError, setSaveError] = useState('')
   const [busy, setBusy] = useState(false)
+
+  const pets = useMemo(() => petsFor({ name: draft.Nome, description: draft['Descrição'], category: draft.Categoria }), [draft.Nome, draft['Descrição'], draft.Categoria])
 
   function set<K extends keyof ProdutoDraft>(key: K, value: ProdutoDraft[K]) {
     setDraft((d) => ({ ...d, [key]: value }))
@@ -431,6 +418,7 @@ function ProdutoEditor({ senha, produto, onCancel, onSaved }: { senha: string; p
     const price = Number(draft.Preco.replace(',', '.'))
     const quantity = Math.trunc(Number(draft.Quantidade.replace(',', '.')))
     if (draft.Nome.trim().length < 2) next.Nome = 'Informe o nome do produto.'
+    if (draft.Categoria.trim().length < 2) next.Categoria = 'Escolha uma categoria ou escreva uma nova.'
     if (!Number.isFinite(price) || price < 0) next.Preco = 'Informe um preço válido (0 ou mais).'
     if (!Number.isFinite(quantity) || quantity < 0) next.Quantidade = 'Informe uma quantidade inteira (0 ou mais).'
     if (Object.keys(next).length) {
@@ -443,7 +431,7 @@ function ProdutoEditor({ senha, produto, onCancel, onSaved }: { senha: string; p
       Preco: Math.round(price * 100) / 100,
       Imagem: draft.Imagem.trim(),
       Quantidade: quantity,
-      Categoria: draft.Categoria.trim() || categories[0],
+      Categoria: draft.Categoria.trim(),
     }
     setBusy(true)
     setSaveError('')
@@ -473,10 +461,10 @@ function ProdutoEditor({ senha, produto, onCancel, onSaved }: { senha: string; p
         <Field label="Nome" error={errors.Nome} id="produto-nome" className="sm:col-span-2">
           {(p) => <Input {...p} value={draft.Nome} invalid={!!errors.Nome} onChange={(e) => set('Nome', e.target.value)} />}
         </Field>
-        <Field label="Categoria" hint="Ex.: Rações, Gaiolas, Combos, Acessórios" id="produto-categoria">
+        <Field label="Categoria" error={errors.Categoria} hint="Escolha uma das que já existem ou escreva uma nova" id="produto-categoria">
           {(p) => (
             <>
-              <Input {...p} list="categorias-supabase" value={draft.Categoria} onChange={(e) => set('Categoria', e.target.value)} />
+              <Input {...p} list="categorias-supabase" value={draft.Categoria} invalid={!!errors.Categoria} onChange={(e) => set('Categoria', e.target.value)} placeholder="Ex.: Rações" />
               <datalist id="categorias-supabase">
                 {categories.map((category) => (
                   <option key={category} value={category} />
@@ -485,13 +473,13 @@ function ProdutoEditor({ senha, produto, onCancel, onSaved }: { senha: string; p
             </>
           )}
         </Field>
+        <Field label="Preço (R$)" error={errors.Preco} hint="Deixe 0 enquanto não definir: o site mostra “Sob consulta”" id="produto-preco">
+          {(p) => <Input {...p} type="number" min={0} step="0.01" inputMode="decimal" value={draft.Preco} invalid={!!errors.Preco} onChange={(e) => set('Preco', e.target.value)} />}
+        </Field>
         <Field label="Quantidade em estoque" error={errors.Quantidade} id="produto-quantidade">
           {(p) => <Input {...p} type="number" min={0} step={1} inputMode="numeric" value={draft.Quantidade} invalid={!!errors.Quantidade} onChange={(e) => set('Quantidade', e.target.value)} />}
         </Field>
-        <Field label="Preço base (R$)" error={errors.Preco} hint="Usado quando o produto não tem variações" id="produto-preco">
-          {(p) => <Input {...p} type="number" min={0} step="0.01" inputMode="decimal" value={draft.Preco} invalid={!!errors.Preco} onChange={(e) => set('Preco', e.target.value)} />}
-        </Field>
-        <Field label="Imagem (URL)" hint="Endereço público da foto; em branco usa o desenho da categoria" id="produto-imagem">
+        <Field label="Imagem (URL)" hint="Link público da foto; em branco usa o desenho da categoria" id="produto-imagem">
           {(p) => <Input {...p} type="url" value={draft.Imagem} onChange={(e) => set('Imagem', e.target.value)} placeholder="https://..." />}
         </Field>
         <Field label="Descrição" id="produto-descricao" className="sm:col-span-2">
@@ -511,6 +499,14 @@ function ProdutoEditor({ senha, produto, onCancel, onSaved }: { senha: string; p
           </div>
         </div>
 
+        <div className="rounded-field bg-surface-2 px-4 py-3 sm:col-span-2">
+          <p className="text-[13px] leading-relaxed text-muted">
+            Pets deste produto:{' '}
+            {pets.length > 0 ? <span className="font-medium text-ink-2">{pets.join(' · ')}</span> : <span className="font-medium text-ink-2">nenhum</span>}
+            {' — '}definidos pelas palavras do nome e da descrição (a lista fica em <code>src/lib/taxonomy.ts</code>).
+          </p>
+        </div>
+
         {saveError && (
           <div className="sm:col-span-2">
             <Alert>{saveError}</Alert>
@@ -527,177 +523,6 @@ function ProdutoEditor({ senha, produto, onCancel, onSaved }: { senha: string; p
         </div>
       </form>
     </Card>
-  )
-}
-
-/* ---------- Variations ---------- */
-
-function Variacoes({
-  senha,
-  produto,
-  lista,
-  onChanged,
-  onError,
-  onOk,
-}: {
-  senha: string
-  produto: DbProduto
-  lista: DbVariacao[]
-  onChanged: () => Promise<void>
-  onError: (text: string) => void
-  onOk: (text: string) => void
-}) {
-  const [peso, setPeso] = useState('')
-  const [preco, setPreco] = useState('')
-  const [quantidade, setQuantidade] = useState('0')
-  const [busy, setBusy] = useState(false)
-
-  const add = async (event: FormEvent) => {
-    event.preventDefault()
-    const pesoValue = peso.trim() ? Number(peso.replace(',', '.')) : null
-    const precoValue = Number(preco.replace(',', '.'))
-    const quantidadeValue = Math.trunc(Number(quantidade.replace(',', '.')))
-    if (pesoValue != null && (!Number.isFinite(pesoValue) || pesoValue < 0)) {
-      onError('Informe um peso válido (0 ou mais) ou deixe em branco.')
-      return
-    }
-    if (!Number.isFinite(precoValue) || precoValue < 0) {
-      onError('Informe um preço válido para a variação.')
-      return
-    }
-    if (!Number.isFinite(quantidadeValue) || quantidadeValue < 0) {
-      onError('Informe uma quantidade inteira para a variação.')
-      return
-    }
-    setBusy(true)
-    try {
-      await createVariacao(senha, { id_produto: produto.id_produto, Peso: pesoValue, Preco: precoValue, Quantidade: quantidadeValue })
-      setPeso('')
-      setPreco('')
-      setQuantidade('0')
-      onOk('Variação adicionada no Supabase.')
-      await onChanged()
-    } catch (err) {
-      onError(message(err))
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  return (
-    <div className="mt-4 rounded-field border border-line bg-page p-4 sm:p-5">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-[15px] font-medium">Variações de {produto.Nome ?? `#${produto.id_produto}`}</h3>
-        <span className="text-[12.5px] text-muted">Tabela variacoes_de_produtos · id_produto {produto.id_produto}</span>
-      </div>
-
-      {lista.length === 0 ? (
-        <p className="mt-3 text-[13px] text-muted">Nenhuma variação cadastrada. Enquanto isso, o site usa o preço base do produto.</p>
-      ) : (
-        <ul className="mt-3 space-y-2">
-          {lista.map((variation) => (
-            <VariacaoRow key={variation.id} senha={senha} variacao={variation} onChanged={onChanged} onError={onError} onOk={onOk} />
-          ))}
-        </ul>
-      )}
-
-      <form onSubmit={add} className="mt-4 grid gap-2 sm:grid-cols-[1fr_1fr_1fr_auto] sm:items-end">
-        <Field label="Peso" id={`peso-${produto.id_produto}`}>
-          {(p) => <Input {...p} type="number" min={0} step="0.001" inputMode="decimal" value={peso} onChange={(e) => setPeso(e.target.value)} placeholder="Ex.: 1" />}
-        </Field>
-        <Field label="Preço (R$)" id={`preco-${produto.id_produto}`}>
-          {(p) => <Input {...p} type="number" min={0} step="0.01" inputMode="decimal" value={preco} onChange={(e) => setPreco(e.target.value)} />}
-        </Field>
-        <Field label="Quantidade" id={`qtd-${produto.id_produto}`}>
-          {(p) => <Input {...p} type="number" min={0} step={1} inputMode="numeric" value={quantidade} onChange={(e) => setQuantidade(e.target.value)} />}
-        </Field>
-        <Button type="submit" loading={busy} className="mb-px">
-          <Plus aria-hidden /> Adicionar
-        </Button>
-      </form>
-    </div>
-  )
-}
-
-function VariacaoRow({ senha, variacao, onChanged, onError, onOk }: { senha: string; variacao: DbVariacao; onChanged: () => Promise<void>; onError: (text: string) => void; onOk: (text: string) => void }) {
-  const [peso, setPeso] = useState(numberText(variacao.Peso))
-  const [preco, setPreco] = useState(numberText(variacao.Preco))
-  const [quantidade, setQuantidade] = useState(numberText(variacao.Quantidade ?? 0))
-  const [busy, setBusy] = useState(false)
-  const [confirm, setConfirm] = useState(false)
-
-  const save = async () => {
-    const pesoValue = peso.trim() ? Number(peso.replace(',', '.')) : null
-    const precoValue = Number(preco.replace(',', '.'))
-    const quantidadeValue = Math.trunc(Number(quantidade.replace(',', '.')))
-    if (pesoValue != null && (!Number.isFinite(pesoValue) || pesoValue < 0)) {
-      onError('Informe um peso válido (0 ou mais) ou deixe em branco.')
-      return
-    }
-    if (!Number.isFinite(precoValue) || precoValue < 0 || !Number.isFinite(quantidadeValue) || quantidadeValue < 0) {
-      onError('Preço e quantidade precisam ser números maiores ou iguais a zero.')
-      return
-    }
-    setBusy(true)
-    try {
-      await updateVariacao(senha, variacao.id, { Peso: pesoValue, Preco: precoValue, Quantidade: quantidadeValue })
-      onOk('Variação atualizada no Supabase.')
-      await onChanged()
-    } catch (err) {
-      onError(message(err))
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  const remove = async () => {
-    setBusy(true)
-    try {
-      await deleteVariacao(senha, variacao.id)
-      setConfirm(false)
-      onOk('Variação excluída do Supabase.')
-      await onChanged()
-    } catch (err) {
-      onError(message(err))
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  return (
-    <li className="grid gap-2 rounded-field bg-surface p-3 sm:grid-cols-[1fr_1fr_1fr_auto] sm:items-center">
-      <label className="flex items-center gap-2 text-[13px] text-muted">
-        <span className="w-12 shrink-0">Peso</span>
-        <Input type="number" min={0} step="0.001" inputMode="decimal" value={peso} onChange={(e) => setPeso(e.target.value)} aria-label={`Peso da variação ${variacao.id}`} />
-      </label>
-      <label className="flex items-center gap-2 text-[13px] text-muted">
-        <span className="w-12 shrink-0">Preço</span>
-        <Input type="number" min={0} step="0.01" inputMode="decimal" value={preco} onChange={(e) => setPreco(e.target.value)} aria-label={`Preço da variação ${variacao.id}`} />
-      </label>
-      <label className="flex items-center gap-2 text-[13px] text-muted">
-        <span className="w-12 shrink-0">Qtd.</span>
-        <Input type="number" min={0} step={1} inputMode="numeric" value={quantidade} onChange={(e) => setQuantidade(e.target.value)} aria-label={`Quantidade da variação ${variacao.id}`} />
-      </label>
-      <div className="flex items-center justify-end gap-1">
-        <Button size="sm" variant="secondary" loading={busy} onClick={() => void save()}>
-          Salvar
-        </Button>
-        {confirm ? (
-          <div className="flex items-center gap-1">
-            <Button size="sm" variant="danger" loading={busy} onClick={() => void remove()}>
-              Confirmar
-            </Button>
-            <Button size="sm" variant="ghost" onClick={() => setConfirm(false)}>
-              Não
-            </Button>
-          </div>
-        ) : (
-          <IconButton label={`Excluir variação ${variacao.id}`} tone="plain" size="sm" className="text-muted" onClick={() => setConfirm(true)}>
-            <Trash2 aria-hidden />
-          </IconButton>
-        )}
-      </div>
-    </li>
   )
 }
 
