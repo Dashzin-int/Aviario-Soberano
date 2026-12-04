@@ -1,7 +1,8 @@
 // Strips files the Sites uploader refuses (hidden files and source maps)
 // from the build output, so `deploy.json` can point straight at dist/.
-import { readdirSync, rmSync, statSync } from 'node:fs'
+import { existsSync, readdirSync, rmSync, statSync } from 'node:fs'
 import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 
 function clean(dir) {
   for (const name of readdirSync(dir)) {
@@ -14,4 +15,7 @@ function clean(dir) {
   }
 }
 
-clean(new URL('../dist', import.meta.url).pathname)
+// fileURLToPath decodes %20 and friends, so a checkout in a folder with a
+// space in its name still works.
+const dist = fileURLToPath(new URL('../dist', import.meta.url))
+if (existsSync(dist)) clean(dist)
