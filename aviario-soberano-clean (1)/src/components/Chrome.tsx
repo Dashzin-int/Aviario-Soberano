@@ -100,7 +100,7 @@ export function Footer() {
               <span className="inline-flex items-center rounded-md bg-[#110C18] px-3 py-1.5 ring-1 ring-inset ring-white/10 transition-all duration-200 group-hover:ring-white/25">
                 <span
                   aria-hidden
-                  className="text-[15px] font-extrabold uppercase leading-none tracking-[-0.02em] text-[#251E30] [font-stretch:75%] transition-colors duration-200 group-hover:text-[#cfc7dd]"
+                  className="text-[15px] font-extrabold uppercase leading-none tracking-[-0.02em] text-[#8C7EA0] [font-stretch:75%] transition-colors duration-200 group-hover:text-[#E7E1F0]"
                 >
                   Índiga
                 </span>
