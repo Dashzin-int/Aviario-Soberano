@@ -3,7 +3,7 @@ import { Link } from 'react-router'
 
 import { brand } from '../content'
 import { useCatalog } from '../lib/catalog'
-import { money } from '../lib/money'
+import { priceLabel } from '../lib/money'
 import { useStore } from '../lib/store'
 import { bagMessage } from '../lib/whatsapp'
 import { Drawer } from './Drawer'
@@ -24,7 +24,7 @@ export function CartDrawer() {
           <div className="space-y-4">
             <div className="flex items-baseline justify-between">
               <span className="text-muted">Total estimado no Pix</span>
-              <span className="text-[22px] font-semibold tracking-[-0.02em] tabular-nums">{money(subtotal)}</span>
+              <span className="text-[22px] font-semibold tracking-[-0.02em] tabular-nums">{priceLabel(subtotal)}</span>
             </div>
             <p className="text-[13px] leading-relaxed text-muted">No cartão os valores mudam. Frete, retirada e pagamento são combinados na conversa.</p>
             <WhatsAppLink message={bagMessage(items, subtotal)} size="lg" className="w-full" />
@@ -85,7 +85,7 @@ export function CartLineRow({ slug, size, onNavigate }: { slug: string; size: st
         </div>
         <div className="mt-auto flex items-center justify-between gap-2 pt-2">
           <Stepper size="sm" label={`Quantidade de ${product.name}`} value={item.quantity} onChange={(q) => setQuantity(slug, size, q)} />
-          <span className="font-semibold tabular-nums">{money(item.price * item.quantity)}</span>
+          <span className="font-semibold tabular-nums">{priceLabel(item.price * item.quantity)}</span>
         </div>
       </div>
     </li>

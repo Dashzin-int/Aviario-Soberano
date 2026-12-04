@@ -5,8 +5,9 @@ import { useNavigate, useSearchParams } from 'react-router'
 import { ProductCard } from '../components/ProductCard'
 import { WhatsAppLink } from '../components/WhatsApp'
 import { Button, Chip, Container, EmptyState, Input, SectionHeading, Select } from '../components/ui'
-import { animals, animalsOf, categories, sortOptions, type Animal, type Category } from '../content'
+import { animals, animalsOf, categories, sortOptions } from '../content'
 import { useCatalog } from '../lib/catalog'
+import { categoriesOf } from '../lib/taxonomy'
 import { useTitle } from '../lib/title'
 
 export function Shop() {
@@ -15,8 +16,8 @@ export function Shop() {
   const [params, setParams] = useSearchParams()
   const navigate = useNavigate()
   const clear = () => navigate({ pathname: '/shop', search: '' }, { replace: true, preventScrollReset: true })
-  const category = params.get('category') as Category | null
-  const animal = params.get('animal') as Animal | null
+  const category = params.get('category')
+  const animal = params.get('animal')
   const sort = params.get('sort') ?? 'featured'
   const q = params.get('q') ?? ''
 
@@ -26,6 +27,13 @@ export function Shop() {
     else next.delete(key)
     setParams(next, { replace: true, preventScrollReset: true })
   }
+
+  /** Categorias que existem no banco, na ordem preferida de src/content.ts. */
+  const categoryOptions = useMemo(() => categoriesOf(products, categories, category), [products, category])
+
+  /** Quantos itens cada filtro entrega, para o visitante saber antes de clicar. */
+  const countAnimal = (name: string) => products.filter((p) => animalsOf(p).includes(name)).length
+  const countCategory = (name: string) => products.filter((p) => p.category === name).length
 
   const list = useMemo(() => {
     const term = q.trim().toLowerCase()
@@ -39,8 +47,10 @@ export function Shop() {
             .includes(term)),
     )
     if (sort === 'featured') out.sort((a, b) => Number(!!b.featured) - Number(!!a.featured) || a.name.localeCompare(b.name, 'pt-BR'))
-    if (sort === 'price-asc') out.sort((a, b) => a.sizes[0].price - b.sizes[0].price)
-    if (sort === 'price-desc') out.sort((a, b) => b.sizes[0].price - a.sizes[0].price)
+    // Itens sem preço no banco vão para o fim, para não parecerem os mais baratos.
+    if (sort === 'price-asc')
+      out.sort((a, b) => (a.sizes[0].price || Number.POSITIVE_INFINITY) - (b.sizes[0].price || Number.POSITIVE_INFINITY) || a.name.localeCompare(b.name, 'pt-BR'))
+    if (sort === 'price-desc') out.sort((a, b) => (b.sizes[0].price || -1) - (a.sizes[0].price || -1) || a.name.localeCompare(b.name, 'pt-BR'))
     if (sort === 'name') out.sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'))
     return out
   }, [animal, category, sort, q, products])
@@ -80,22 +90,27 @@ export function Shop() {
             </Select>
           </div>
         </div>
-        <div role="group" aria-label="Animal" className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 scrollbar-none">
+
+        <div role="group" aria-label="Pet" className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 scrollbar-none">
           <Chip selected={!animal} onClick={() => set('animal', null)}>
             Todos os pets
           </Chip>
           {animals.map((a) => (
             <Chip key={a} selected={animal === a} onClick={() => set('animal', animal === a ? null : a)}>
               {a}
+              <span className="text-[12.5px] font-normal tabular-nums opacity-60">{countAnimal(a)}</span>
             </Chip>
           ))}
-          <span className="mx-1 w-px shrink-0 self-stretch bg-line" aria-hidden />
+        </div>
+
+        <div role="group" aria-label="Categoria" className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 scrollbar-none">
           <Chip selected={!category} onClick={() => set('category', null)}>
             Todas as categorias
           </Chip>
-          {categories.map((c) => (
+          {categoryOptions.map((c) => (
             <Chip key={c} selected={category === c} onClick={() => set('category', category === c ? null : c)}>
               {c}
+              <span className="text-[12.5px] font-normal tabular-nums opacity-60">{countCategory(c)}</span>
             </Chip>
           ))}
         </div>
@@ -104,6 +119,8 @@ export function Shop() {
       <div className="mt-6 flex items-center justify-between gap-3">
         <p className="text-[15px] text-muted" aria-live="polite">
           {list.length} {list.length === 1 ? 'produto' : 'produtos'}
+          {animal && ` para ${animal.toLowerCase()}`}
+          {category && ` em ${category}`}
         </p>
         {filtered && (
           <Button variant="ghost" size="sm" onClick={clear}>
@@ -123,7 +140,11 @@ export function Shop() {
           <EmptyState
             icon={<SlidersHorizontal aria-hidden />}
             title="Nada encontrado por aqui"
-            body="Tente outro nome ou categoria. Se o que você procura não estiver no site, fale com a gente no WhatsApp — pode estar na loja."
+            body={
+              animal || category
+                ? `Ainda não há produto${animal ? ` para ${animal.toLowerCase()}` : ''}${category ? ` em ${category}` : ''}. Fale com a gente no WhatsApp: pode estar chegando na loja.`
+                : 'Tente outro nome. Se o que você procura não estiver no site, fale com a gente no WhatsApp — pode estar na loja.'
+            }
             action={
               <div className="flex flex-wrap justify-center gap-3">
                 <Button onClick={clear}>Limpar filtros</Button>

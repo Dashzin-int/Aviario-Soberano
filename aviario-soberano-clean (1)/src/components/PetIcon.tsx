@@ -1,16 +1,21 @@
-type PetArt = { src: string; width: number; height: number }
+import { pets } from '../lib/taxonomy'
 
-/** Silhuetas recortadas da própria arte do aviário, com a linha de chão. */
-const ART: Record<string, PetArt> = {
-  Cães: { src: '/images/pets/cao.png', width: 216, height: 251 },
-  Gatos: { src: '/images/pets/gato.png', width: 170, height: 251 },
-  Aves: { src: '/images/pets/ave.png', width: 235, height: 251 },
-  Roedores: { src: '/images/pets/roedor.png', width: 248, height: 251 },
-}
-
+/**
+ * Silhueta do pet, recortada da própria arte do aviário. A lista de pets e as
+ * artes ficam em src/lib/taxonomy.ts; pet sem arte mostra as iniciais.
+ */
 export function PetIcon({ animal, className }: { animal: string; className?: string }) {
-  const art = ART[animal]
-  if (!art) return null
+  const art = pets.find((pet) => pet.name === animal)?.art
+  if (!art) {
+    return (
+      <span
+        aria-hidden
+        className={`grid select-none place-items-center rounded-full bg-surface-2 font-display text-[20px] font-semibold uppercase text-ink-2 sm:text-[26px] ${className ?? ''}`}
+      >
+        {animal.slice(0, 2)}
+      </span>
+    )
+  }
   return (
     <img
       src={art.src}

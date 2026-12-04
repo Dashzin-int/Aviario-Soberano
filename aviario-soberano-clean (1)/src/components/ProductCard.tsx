@@ -3,7 +3,7 @@ import { Link } from 'react-router'
 
 import type { Product } from '../content'
 import { cx } from '../lib/cx'
-import { money } from '../lib/money'
+import { money, priceLabel } from '../lib/money'
 import { useStore } from '../lib/store'
 import { ProductArt } from './ProductArt'
 import { Button, IconButton } from './ui'
@@ -17,7 +17,7 @@ export function ProductCardCompact({ product, className }: { product: Product; c
       <div className="mx-auto h-[122px] w-[132px] transition-transform duration-500 ease-[var(--ease-soft)] group-hover:scale-105">
         <ProductArt product={product} />
       </div>
-      <p className="mt-3 text-[22px] font-semibold leading-none tracking-[-0.02em] tabular-nums">{money(size.price)}</p>
+      <p className="mt-3 text-[22px] font-semibold leading-none tracking-[-0.02em] tabular-nums">{priceLabel(size.price)}</p>
       <h3 className="mt-2 text-[15px] font-medium leading-[1.25] tracking-[-0.01em]">
         <Link to={`/product/${product.slug}`} className="line-clamp-2 after:absolute after:inset-0 after:rounded-card after:content-['']">
           {product.name}
@@ -62,8 +62,8 @@ export function ProductCard({ product, className }: { product: Product; classNam
         <div className="mt-auto flex flex-wrap items-end justify-between gap-x-3 gap-y-2 pt-4">
           <p className="flex min-w-0 flex-col gap-0.5">
             <span className="flex items-baseline gap-2">
-              <span className="text-[19px] font-semibold tracking-[-0.02em] tabular-nums">{money(size.price)}</span>
-              <span className="text-[12.5px] text-muted">{size.label} · Pix</span>
+              <span className="text-[19px] font-semibold tracking-[-0.02em] tabular-nums">{priceLabel(size.price)}</span>
+              <span className="text-[12.5px] text-muted">{size.price > 0 ? `${size.label} · Pix` : 'no WhatsApp'}</span>
             </span>
             {size.cardPrice != null && <span className="text-[12px] text-muted">{money(size.cardPrice)} no cartão</span>}
           </p>
