@@ -1,10 +1,12 @@
-import { categories, defaultArt, type Category, type Product } from '../content'
+import { defaultArt, type Category, type Product } from '../content'
 import { rpcError, supabase } from './supabase'
 
 // All Supabase reads and writes live here. The rest of the site keeps working
 // with the same Product objects it always used, built from the two tables:
 //   Produtos              -> id_produto, Nome, Descrição, Preco, Imagem, Quantidade, Categoria
 //   variacoes_de_produtos -> id, id_produto, Peso, Preco, Quantidade
+// A categoria é exatamente a que está salva em Produtos.Categoria (o site lista
+// o que existe no banco) e o pet de cada item é deduzido em src/lib/taxonomy.ts.
 // The column names (including the accents and capitals) are used exactly as
 // they exist in the database.
 
@@ -78,12 +80,8 @@ const shortOf = (description: string) => {
   return `${clean.slice(0, 150).replace(/\s+\S*$/, '')}…`
 }
 
-const categoryOf = (raw: string | null): Category => {
-  const value = (raw ?? '').trim()
-  if (categories.includes(value as Category)) return value as Category
-  // Keep names created in the database instead of guessing a category.
-  return (value || 'Acessórios') as Category
-}
+/** A categoria é exatamente a que está no banco, sem adivinhar nem descartar. */
+const categoryOf = (raw: string | null): Category => (raw ?? '').trim() || 'Sem categoria'
 
 /** Builds the storefront catalogue from the two tables, keeping their relation. */
 export function buildProducts(rows: DbProduto[], variations: DbVariacao[]): Product[] {
@@ -101,7 +99,12 @@ export function buildProducts(rows: DbProduto[], variations: DbVariacao[]): Prod
     const description = (row['Descrição'] ?? '').trim()
     const category = categoryOf(row.Categoria)
     const basePrice = number(row.Preco) ?? 0
-    const productVariations = (byProduct.get(row.id_produto) ?? []).sort((a, b) => {
+    // Linhas sem preço e sem estoque não são tamanhos de verdade. O banco tem
+    // várias criadas em branco (peso 1, preço e quantidade nulos) e elas
+    // apareciam como "3 variações" no painel; aqui elas são ignoradas.
+    const productVariations = (byProduct.get(row.id_produto) ?? [])
+      .filter((variation) => number(variation.Preco) != null || number(variation.Quantidade) != null)
+      .sort((a, b) => {
       const pa = number(a.Peso)
       const pb = number(b.Peso)
       if (pa == null && pb == null) return a.id - b.id
@@ -110,16 +113,22 @@ export function buildProducts(rows: DbProduto[], variations: DbVariacao[]): Prod
       return pa - pb || a.id - b.id
     })
 
+    const seen = new Set<string>()
     const sizes = productVariations
       .map((variation) => {
         const price = number(variation.Preco) ?? basePrice
         return {
-          label: variation.Peso == null ? 'Padrão' : `Peso ${weight(variation.Peso)}`,
+          label: variation.Peso == null ? '1 unidade' : `Peso ${weight(variation.Peso)}`,
           price,
           stock: Math.max(0, Math.trunc(number(variation.Quantidade) ?? 0)),
         }
       })
-      .filter((size) => Number.isFinite(size.price) && size.price >= 0)
+      .filter((size) => {
+        // Tamanhos repetidos quebrariam a escolha no produto: fica só o primeiro.
+        if (!Number.isFinite(size.price) || size.price < 0 || seen.has(size.label)) return false
+        seen.add(size.label)
+        return true
+      })
 
     let slug = slugify(name)
     if (used.has(slug)) slug = `${slug}-${row.id_produto}`
