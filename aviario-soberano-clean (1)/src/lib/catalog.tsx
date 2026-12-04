@@ -2,17 +2,30 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 
 import type { Product } from '../content'
 import { fetchCatalog } from './supabase-catalog'
+import { defaultCategories, defaultPets, type Pet } from './taxonomy'
 
 // The catalogue lives in Supabase and is the only source of truth. It is read
 // on load, when the tab comes back into focus and every 10 seconds, so a change
 // saved in the admin panel shows up on every device without a reload.
+//
+// Pets and categories come from the same read: they are edited in the panel
+// (tables "Pets" and "Categorias") and drive the filters, the home corridors
+// and the footer. `taxonomyReady` is false when those tables do not exist yet.
 
 export const MAX_FEATURED = 3
+
+export interface CategoryOption {
+  name: string
+  foto?: string
+}
 
 interface CatalogState {
   products: Product[]
   featured: Product[]
   bySlug: (slug: string) => Product | undefined
+  pets: Pet[]
+  categories: CategoryOption[]
+  taxonomyReady: boolean
   loading: boolean
   error: string | null
   refresh: () => Promise<void>
@@ -25,6 +38,9 @@ const detail = (err: unknown) => (err instanceof Error && err.message ? ` ${err.
 
 export function CatalogProvider({ children }: { children: ReactNode }) {
   const [products, setProducts] = useState<Product[]>([])
+  const [pets, setPets] = useState<Pet[]>(defaultPets)
+  const [categories, setCategories] = useState<CategoryOption[]>(defaultCategories.map((name) => ({ name })))
+  const [taxonomyReady, setTaxonomyReady] = useState(false)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const request = useRef(0)
@@ -34,7 +50,10 @@ export function CatalogProvider({ children }: { children: ReactNode }) {
     try {
       const remote = await fetchCatalog()
       if (id !== request.current) return
-      setProducts(remote)
+      setProducts(remote.products)
+      setPets(remote.pets)
+      setCategories(remote.categories)
+      setTaxonomyReady(remote.ready)
       setError(null)
     } catch (err) {
       if (id !== request.current) return
@@ -63,8 +82,8 @@ export function CatalogProvider({ children }: { children: ReactNode }) {
   const bySlug = useCallback((slug: string) => products.find((p) => p.slug === slug), [products])
 
   const value = useMemo<CatalogState>(
-    () => ({ products, featured, bySlug, loading, error, refresh }),
-    [products, featured, bySlug, loading, error, refresh],
+    () => ({ products, featured, bySlug, pets, categories, taxonomyReady, loading, error, refresh }),
+    [products, featured, bySlug, pets, categories, taxonomyReady, loading, error, refresh],
   )
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>

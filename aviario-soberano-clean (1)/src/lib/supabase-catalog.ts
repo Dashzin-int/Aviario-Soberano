@@ -1,12 +1,16 @@
 import { defaultArt, type Category, type Product } from '../content'
+import { defaultCategories, defaultPets, petsFor, splitWords, type Pet } from './taxonomy'
 import { rpcError, supabase } from './supabase'
 
 // All Supabase reads and writes live here. The rest of the site keeps working
-// with the same Product objects it always used, built from the two tables:
-//   Produtos              -> id_produto, Nome, Descrição, Preco, Imagem, Quantidade, Categoria
+// with the same Product objects it always used, built from the tables:
+//   Produtos              -> id_produto, Nome, Descrição, Preco, Imagem, Quantidade, Categoria, Pets
 //   variacoes_de_produtos -> id, id_produto, Peso, Preco, Quantidade
-// A categoria é exatamente a que está salva em Produtos.Categoria (o site lista
-// o que existe no banco) e o pet de cada item é deduzido em src/lib/taxonomy.ts.
+//   Pets                  -> id, nome, foto, palavras, ordem
+//   Categorias            -> id, nome, foto, ordem
+// A categoria é exatamente a que está salva em Produtos.Categoria e os pets do
+// produto são os ids salvos em Produtos.Pets (escolhidos no painel). Quando a
+// lista está vazia, o vínculo é deduzido pelas palavras do pet.
 // The column names (including the accents and capitals) are used exactly as
 // they exist in the database.
 
@@ -18,6 +22,7 @@ export interface DbProduto {
   Imagem: string | null
   Quantidade: number | null
   Categoria: string | null
+  Pets: number[] | null
 }
 
 export interface DbVariacao {
@@ -28,6 +33,21 @@ export interface DbVariacao {
   Quantidade: number | null
 }
 
+export interface DbPet {
+  id: number
+  nome: string
+  foto: string | null
+  palavras: string | null
+  ordem: number | null
+}
+
+export interface DbCategoria {
+  id: number
+  nome: string
+  foto: string | null
+  ordem: number | null
+}
+
 export interface ProdutoInput {
   Nome: string
   'Descrição': string
@@ -35,6 +55,8 @@ export interface ProdutoInput {
   Imagem: string
   Quantidade: number
   Categoria: string
+  /** Ids dos pets escolhidos no painel. */
+  Pets: number[]
 }
 
 export interface VariacaoInput {
@@ -42,6 +64,21 @@ export interface VariacaoInput {
   Peso: number | null
   Preco: number
   Quantidade: number
+}
+
+export interface PetInput {
+  id?: number
+  nome: string
+  foto: string
+  palavras: string
+  ordem: number
+}
+
+export interface CategoriaInput {
+  id?: number
+  nome: string
+  foto: string
+  ordem: number
 }
 
 interface DbError {
@@ -83,8 +120,15 @@ const shortOf = (description: string) => {
 /** A categoria é exatamente a que está no banco, sem adivinhar nem descartar. */
 const categoryOf = (raw: string | null): Category => (raw ?? '').trim() || 'Sem categoria'
 
-/** Builds the storefront catalogue from the two tables, keeping their relation. */
-export function buildProducts(rows: DbProduto[], variations: DbVariacao[]): Product[] {
+/** Nomes dos pets escolhidos em Produtos."Pets", na ordem do cadastro. */
+const linkedPets = (row: DbProduto, pets: Pet[]): string[] => {
+  const ids = (row.Pets ?? []).map((id) => Number(id)).filter((id) => Number.isFinite(id))
+  if (!ids.length || !pets.length) return []
+  return ids.map((id) => pets.find((pet) => pet.id === id)?.name).filter((name): name is string => !!name)
+}
+
+/** Builds the storefront catalogue from the tables, keeping their relation. */
+export function buildProducts(rows: DbProduto[], variations: DbVariacao[], pets: Pet[] = defaultPets): Product[] {
   const used = new Set<string>()
   const byProduct = new Map<number, DbVariacao[]>()
   for (const variation of variations) {
@@ -134,11 +178,17 @@ export function buildProducts(rows: DbProduto[], variations: DbVariacao[]): Prod
     if (used.has(slug)) slug = `${slug}-${row.id_produto}`
     used.add(slug)
 
+    const chosen = linkedPets(row, pets)
+    const animals = chosen.length
+      ? chosen
+      : petsFor({ name, description: description || shortOf(description), category }, pets)
+
     return {
       id: row.id_produto,
       slug,
       name,
       category,
+      animals,
       sizes: sizes.length ? sizes : [{ label: '1 unidade', price: basePrice, stock: Math.max(0, Math.trunc(number(row.Quantidade) ?? 0)) }],
       photo: (row.Imagem ?? '').trim() || undefined,
       short: shortOf(description),
@@ -152,7 +202,7 @@ export function buildProducts(rows: DbProduto[], variations: DbVariacao[]): Prod
   })
 }
 
-/** Both tables at once (SELECT is allowed by the public read policy). */
+/** Both product tables at once (SELECT is allowed by the public read policy). */
 async function fetchRows(): Promise<{ produtos: DbProduto[]; variacoes: DbVariacao[] }> {
   const [produtos, variacoes] = await Promise.all([
     supabase.from('Produtos').select('*').order('id_produto', { ascending: true }),
@@ -166,10 +216,65 @@ async function fetchRows(): Promise<{ produtos: DbProduto[]; variacoes: DbVariac
   }
 }
 
-/** Catalogue for every visitor. */
-export async function fetchCatalog(): Promise<Product[]> {
-  const { produtos, variacoes } = await fetchRows()
-  return buildProducts(produtos, variacoes)
+export interface Taxonomy {
+  pets: Pet[]
+  categories: { name: string; foto?: string }[]
+  /** false quando as tabelas "Pets"/"Categorias" ainda não existem no banco. */
+  ready: boolean
+}
+
+/**
+ * Pets e categorias cadastrados no painel. Sem as tabelas (banco ainda não
+ * migrado), o site segue com os padrões de src/lib/taxonomy.ts.
+ */
+export async function fetchTaxonomy(): Promise<Taxonomy> {
+  const [pets, categorias] = await Promise.all([
+    supabase.from('Pets').select('*').order('ordem', { ascending: true }).order('nome', { ascending: true }),
+    supabase.from('Categorias').select('*').order('ordem', { ascending: true }).order('nome', { ascending: true }),
+  ])
+
+  if (pets.error || categorias.error) {
+    return {
+      pets: defaultPets,
+      categories: defaultCategories.map((name) => ({ name })),
+      ready: false,
+    }
+  }
+
+  const petRows = (pets.data ?? []) as DbPet[]
+  const categoryRows = (categorias.data ?? []) as DbCategoria[]
+
+  return {
+    pets: petRows.map((row) => ({
+      id: row.id,
+      name: row.nome,
+      foto: (row.foto ?? '').trim() || undefined,
+      words: splitWords(row.palavras),
+    })),
+    categories: categoryRows.map((row) => ({ name: row.nome, foto: (row.foto ?? '').trim() || undefined })),
+    ready: true,
+  }
+}
+
+export interface CatalogData extends Taxonomy {
+  products: Product[]
+}
+
+/** Linhas cruas de pets e categorias, para editar no painel. */
+export async function fetchTaxonomyRows(): Promise<{ pets: DbPet[]; categorias: DbCategoria[] }> {
+  const [pets, categorias] = await Promise.all([
+    supabase.from('Pets').select('*').order('ordem', { ascending: true }).order('nome', { ascending: true }),
+    supabase.from('Categorias').select('*').order('ordem', { ascending: true }).order('nome', { ascending: true }),
+  ])
+  fail(pets.error)
+  fail(categorias.error)
+  return { pets: (pets.data ?? []) as DbPet[], categorias: (categorias.data ?? []) as DbCategoria[] }
+}
+
+/** Catalogue and taxonomy for every visitor. */
+export async function fetchCatalog(): Promise<CatalogData> {
+  const [{ produtos, variacoes }, taxonomy] = await Promise.all([fetchRows(), fetchTaxonomy()])
+  return { ...taxonomy, products: buildProducts(produtos, variacoes, taxonomy.pets) }
 }
 
 /** Raw rows for the panel: products and every variation. */
@@ -190,6 +295,7 @@ export async function createProduto(senha: string, input: ProdutoInput): Promise
     p_imagem: input.Imagem,
     p_quantidade: input.Quantidade,
     p_categoria: input.Categoria,
+    p_pets: input.Pets,
   })
   if (error) throw rpcError(error)
   return Number(data)
@@ -205,6 +311,7 @@ export async function updateProduto(senha: string, id: number, input: ProdutoInp
     p_imagem: input.Imagem,
     p_quantidade: input.Quantidade,
     p_categoria: input.Categoria,
+    p_pets: input.Pets,
   })
   if (error) throw rpcError(error)
   if (data === false) throw new Error('Produto não encontrado no banco.')
@@ -215,6 +322,43 @@ export async function deleteProduto(senha: string, id: number): Promise<void> {
   const { data, error } = await supabase.rpc('admin_excluir_produto', { p_senha: senha, p_id: id })
   if (error) throw rpcError(error)
   if (data === false) throw new Error('Produto não encontrado no banco.')
+}
+
+export async function salvarPet(senha: string, input: PetInput): Promise<number> {
+  const { data, error } = await supabase.rpc('admin_salvar_pet', {
+    p_senha: senha,
+    p_id: input.id ?? null,
+    p_nome: input.nome,
+    p_foto: input.foto,
+    p_palavras: input.palavras,
+    p_ordem: input.ordem,
+  })
+  if (error) throw rpcError(error)
+  return Number(data)
+}
+
+export async function excluirPet(senha: string, id: number): Promise<void> {
+  const { data, error } = await supabase.rpc('admin_excluir_pet', { p_senha: senha, p_id: id })
+  if (error) throw rpcError(error)
+  if (data === false) throw new Error('Pet não encontrado no banco.')
+}
+
+export async function salvarCategoria(senha: string, input: CategoriaInput): Promise<number> {
+  const { data, error } = await supabase.rpc('admin_salvar_categoria', {
+    p_senha: senha,
+    p_id: input.id ?? null,
+    p_nome: input.nome,
+    p_foto: input.foto,
+    p_ordem: input.ordem,
+  })
+  if (error) throw rpcError(error)
+  return Number(data)
+}
+
+export async function excluirCategoria(senha: string, id: number): Promise<void> {
+  const { data, error } = await supabase.rpc('admin_excluir_categoria', { p_senha: senha, p_id: id })
+  if (error) throw rpcError(error)
+  if (data === false) throw new Error('Categoria não encontrada no banco.')
 }
 
 export async function createVariacao(senha: string, input: VariacaoInput): Promise<void> {

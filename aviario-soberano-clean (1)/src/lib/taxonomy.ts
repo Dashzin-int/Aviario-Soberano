@@ -87,6 +87,9 @@ export const defaultPets: Pet[] = [
   },
 ]
 
+/** Nome antigo da mesma lista, usado por src/content.ts. */
+export const pets = defaultPets
+
 /** Ordem das categorias antes do banco carregar. */
 export const defaultCategories = ['Rações', 'Misturas', 'Sementes', 'Petisco', 'Cosmético', 'Vitamina', 'Veneno', 'Utensílio']
 
